@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: android-actions/setup-android@v3
         with:
           packages: ''
@@ -43,3 +43,4 @@ jobs:
           path: build_src/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+          
