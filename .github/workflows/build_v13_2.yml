@@ -1,0 +1,45 @@
+name: Unzip and build Zoya v13.2
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract exact release source
+        run: |
+          mkdir -p build_src
+          unzip -q NeuroPilot_Zoya_v13_2_3DHologram_Ultra.zip -d build_src
+          test -f build_src/app/build.gradle
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify APK
+        working-directory: build_src
+        run: bash scripts/build-android.sh
+      - name: Build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zoya-v13-build-diagnostics
+          path: build_src/ci-reports/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeuroPilot-Zoya-v13.2-APK
+          path: build_src/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
