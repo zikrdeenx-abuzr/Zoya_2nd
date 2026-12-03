@@ -11,7 +11,9 @@ jobs:
       - name: Extract exact release source
         run: |
           mkdir -p build_src
-          unzip -q NeuroPilot_Zoya_v14_1_CommandSync_SphericalJarvis_NameGate.zip -d build_src
+          ZIP_FILE=$(find . -maxdepth 3 -iname "NeuroPilot_Zoya_v14_1*.zip" | head -n 1)
+          test -n "$ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d build_src
           test -f build_src/app/build.gradle
       - uses: actions/setup-java@v4
         with:
