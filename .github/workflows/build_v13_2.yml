@@ -1,4 +1,4 @@
-name: Unzip and build Zoya v13.8
+name: Unzip and build Zoya v14.1
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
       - name: Extract exact release source
         run: |
           mkdir -p build_src
-          unzip -q NeuroPilot_Zoya_v13_8_PrecisionWake_BossGreeting.zip -d build_src
+          unzip -q NeuroPilot_Zoya_v14_1_CommandSync_SphericalJarvis_NameGate.zip -d build_src
           test -f build_src/app/build.gradle
       - uses: actions/setup-java@v4
         with:
@@ -34,12 +34,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Zoya-v13-build-diagnostics
+          name: Zoya-v14-build-diagnostics
           path: build_src/ci-reports/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: NeuroPilot-Zoya-v13.8-APK
+          name: NeuroPilot-Zoya-v14.1-APK
           path: build_src/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+          
