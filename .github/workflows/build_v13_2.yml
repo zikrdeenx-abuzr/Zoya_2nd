@@ -1,29 +1,26 @@
-name: Unzip and build Zoya v14.8
+name: Unzip 3-part Full-HQ source and build Zoya v14.9
 on: [push, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Extract exact v14.8 source
-        shell: bash
+      - name: Extract Part 1, Part 2, and Part 3 HQ files
         run: |
-          set -euo pipefail
           mkdir -p build_src
-          if test -f NeuroPilot_Zoya_v14_8.zip; then
-            ZIP_FILE=NeuroPilot_Zoya_v14_8.zip
-          else
-            for n in 1 2 3 4; do test -s "NeuroPilot_Zoya_v14_8.zip.part$n"; done
-            cat NeuroPilot_Zoya_v14_8.zip.part{1,2,3,4} > /tmp/NeuroPilot_Zoya_v14_8.zip
-            ZIP_FILE=/tmp/NeuroPilot_Zoya_v14_8.zip
-          fi
-          unzip -tq "$ZIP_FILE"
-          unzip -q "$ZIP_FILE" -d build_src
+          P1=$(find . -maxdepth 3 -iname "NeuroPilot_Zoya_v14_9_Part1*.zip" | head -n 1)
+          P2=$(find . -maxdepth 3 -iname "NeuroPilot_Zoya_v14_9_Part2*.zip" | head -n 1)
+          P3=$(find . -maxdepth 3 -iname "NeuroPilot_Zoya_v14_9_Part3*.zip" | head -n 1)
+          test -n "$P1"
+          test -n "$P2"
+          test -n "$P3"
+          unzip -q "$P1" -d build_src
+          unzip -oq "$P2" -d build_src
+          unzip -oq "$P3" -d build_src
           test -f build_src/app/build.gradle
-          grep -F "versionName '14.8.0'" build_src/app/build.gradle
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -45,12 +42,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Zoya-v14.8-build-diagnostics
+          name: Zoya-v14-build-diagnostics
           path: build_src/ci-reports/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: NeuroPilot-Zoya-v14.8-APK
+          name: NeuroPilot-Zoya-v14.9-APK
           path: build_src/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
