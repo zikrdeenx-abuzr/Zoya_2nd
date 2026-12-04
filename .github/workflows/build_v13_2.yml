@@ -11,10 +11,72 @@ jobs:
       - name: Join split parts and extract source
         run: |
           mkdir -p build_src
-          ls NeuroPilot_Zoya_v14_8.zip.part* >/dev/null
-          cat $(ls NeuroPilot_Zoya_v14_8.zip.part* | sort -V) > /tmp/NeuroPilot_Zoya_v14_8_joined.zip
-          unzip -tq /tmp/NeuroPilot_Zoya_v14_8_joined.zip
-          unzip -q /tmp/NeuroPilot_Zoya_v14_8_joined.zip -d build_src
+          python3 - <<'PY'
+          import os, re, shutil, sys, zipfile
+
+          work = '/tmp/parts_work'
+          os.makedirs(work, exist_ok=True)
+
+          zips = []
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'build_src']
+              for fn in sorted(files):
+                  if fn.lower().endswith('.zip'):
+                      zips.append(os.path.join(root, fn))
+
+          # Prefer FullFix zips if multiple versions exist
+          fullfix = [z for z in zips if 'fullfix' in os.path.basename(z).lower()]
+          scan_zips = fullfix if fullfix else zips
+
+          for p in scan_zips:
+              try:
+                  with zipfile.ZipFile(p, 'r') as zf:
+                      for entry in zf.namelist():
+                          if re.search(r'\.part\d+$', entry, re.I):
+                              out_name = os.path.basename(entry)
+                              with zf.open(entry) as src_f, open(os.path.join(work, out_name), 'wb') as dst_f:
+                                  shutil.copyfileobj(src_f, dst_f)
+                              print(f"Extracted {out_name} from {p}")
+              except zipfile.BadZipFile:
+                  pass
+
+          if not os.listdir(work):
+              all_parts = []
+              for root, dirs, files in os.walk('.'):
+                  dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'build_src']
+                  for fn in files:
+                      if re.search(r'\.part\d+$', fn, re.I):
+                          all_parts.append(os.path.join(root, fn))
+              v148 = [p for p in all_parts if 'v14_8' in os.path.basename(p).lower()]
+              for p in (v148 if v148 else all_parts):
+                  shutil.copy2(p, os.path.join(work, os.path.basename(p)))
+                  print(f"Copied split part: {p}")
+
+          parts = [os.path.join(work, f) for f in os.listdir(work) if re.search(r'\.part\d+$', f, re.I)]
+          if not parts:
+              print("ERROR: Repo mein koi bhi Part1-Part4 (.zip ya .part) file nahi mili!")
+              print("Abhi repo mein ye files hain:")
+              for root, dirs, files in os.walk('.'):
+                  dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'build_src']
+                  for fn in sorted(files):
+                      print("  -", os.path.join(root, fn))
+              sys.exit(1)
+
+          parts.sort(key=lambda x: int(re.search(r'\.part(\d+)$', x, re.I).group(1)))
+          print("Joining parts:", [os.path.basename(p) for p in parts])
+          joined = '/tmp/NeuroPilot_Zoya_v14_8_joined.zip'
+          with open(joined, 'wb') as out_f:
+              for p in parts:
+                  with open(p, 'rb') as pf:
+                      shutil.copyfileobj(pf, out_f)
+
+          with zipfile.ZipFile(joined, 'r') as zf:
+              bad = zf.testzip()
+              if bad is not None:
+                  raise SystemExit(f"Corrupt entry in joined zip: {bad}")
+              zf.extractall('build_src')
+          print("Source extracted to build_src/")
+          PY
           test -f build_src/app/build.gradle
       - uses: actions/setup-java@v4
         with:
