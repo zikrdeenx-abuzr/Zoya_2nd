@@ -1,27 +1,29 @@
-name: Unzip and build Zoya v14.7
+name: Unzip and build Zoya v14.8
 on: [push, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Extract exact release source
+      - name: Extract exact v14.8 source
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p build_src
-          if ls NeuroPilot_Zoya_v14_7.zip.part* >/dev/null 2>&1; then
-            echo "Joining split parts..."
-            cat $(ls NeuroPilot_Zoya_v14_7.zip.part* | sort -V) > /tmp/NeuroPilot_Zoya_v14_7_joined.zip
-            ZIP_FILE=/tmp/NeuroPilot_Zoya_v14_7_joined.zip
+          if test -f NeuroPilot_Zoya_v14_8.zip; then
+            ZIP_FILE=NeuroPilot_Zoya_v14_8.zip
           else
-            ZIP_FILE=$(find . -maxdepth 3 -iname "NeuroPilot_Zoya_v14_7*.zip" | head -n 1)
+            for n in 1 2 3 4; do test -s "NeuroPilot_Zoya_v14_8.zip.part$n"; done
+            cat NeuroPilot_Zoya_v14_8.zip.part{1,2,3,4} > /tmp/NeuroPilot_Zoya_v14_8.zip
+            ZIP_FILE=/tmp/NeuroPilot_Zoya_v14_8.zip
           fi
-          test -n "$ZIP_FILE"
           unzip -tq "$ZIP_FILE"
           unzip -q "$ZIP_FILE" -d build_src
           test -f build_src/app/build.gradle
+          grep -F "versionName '14.8.0'" build_src/app/build.gradle
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,13 +45,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Zoya-v14-build-diagnostics
+          name: Zoya-v14.8-build-diagnostics
           path: build_src/ci-reports/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: NeuroPilot-Zoya-v14.7-APK
+          name: NeuroPilot-Zoya-v14.8-APK
           path: build_src/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
-          
