@@ -1,62 +1,78 @@
-name: Deploy Zoya AI Holographic Interface
-
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
-
+name: Build Zoya v15.0 APK
+on: [push, workflow_dispatch]
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
-
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Prepare Zoya AI Web Bundle
+      - uses: actions/checkout@v4
+      - name: Prepare source directory (auto-unzip if ZIP uploaded)
         run: |
-          mkdir -p _site/intro_videos _site/extra_videos _site/assets
-          if [ -f "zoya_ai_interface.html" ]; then
-            cp zoya_ai_interface.html _site/index.html
-            cp zoya_ai_interface.html _site/zoya_ai_interface.html
+          set -euo pipefail
+          if [ -f app/build.gradle ]; then
+            BUILD_DIR="."
+          else
+            mkdir -p build_src
+            ZIP_FILE="$(ls -1 Zoya_v15*.zip 2>/dev/null | head -n 1 || true)"
+            if [ -z "$ZIP_FILE" ]; then
+              ZIP_FILE="$(ls -1 *.zip 2>/dev/null | head -n 1 || true)"
+            fi
+            if [ -z "$ZIP_FILE" ]; then
+              echo "ERROR: Neither app/build.gradle nor a Zoya v15 ZIP file found in repo root."
+              exit 1
+            fi
+            echo "Extracting $ZIP_FILE into build_src..."
+            unzip -tq "$ZIP_FILE"
+            unzip -q "$ZIP_FILE" -d build_src
+            if [ -f build_src/app/build.gradle ]; then
+              BUILD_DIR="build_src"
+            else
+              APP_GRADLE="$(find build_src -maxdepth 3 -path '*/app/build.gradle' | head -n 1 || true)"
+              if [ -z "$APP_GRADLE" ]; then
+                echo "ERROR: app/build.gradle not found inside $ZIP_FILE"
+                exit 1
+              fi
+              BUILD_DIR="$(dirname "$(dirname "$APP_GRADLE")")"
+            fi
           fi
-          if [ -f "zoya-hologram.png" ]; then
-            cp zoya-hologram.png _site/zoya-hologram.png
+          if [ -d custom_intro_videos ] && [ "$BUILD_DIR" != "." ]; then
+            mkdir -p "$BUILD_DIR/app/src/main/assets/custom_intro_videos"
+            cp -f custom_intro_videos/*.mp4 "$BUILD_DIR/app/src/main/assets/custom_intro_videos/" 2>/dev/null || true
+            cp -f custom_intro_videos/*.webm "$BUILD_DIR/app/src/main/assets/custom_intro_videos/" 2>/dev/null || true
           fi
-          if [ -d "intro_videos" ]; then
-            cp -r intro_videos/* _site/intro_videos/ 2>/dev/null || true
-          fi
-          if [ -d "extra_videos" ]; then
-            cp -r extra_videos/* _site/extra_videos/ 2>/dev/null || true
-          fi
-          if [ -d "assets" ]; then
-            cp -r assets/* _site/assets/ 2>/dev/null || true
-          fi
-          touch _site/.nojekyll
-
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
+          echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
+          echo "Using BUILD_DIR=$BUILD_DIR"
+      - uses: actions/setup-java@v4
         with:
-          enablement: true
-
-      - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
         with:
-          path: "_site"
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          packages: ''
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify APK
+        run: |
+          cd "$BUILD_DIR"
+          bash scripts/build-android.sh
+      - name: Upload Build Diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zoya-v15-build-diagnostics
+          path: ${{ env.BUILD_DIR }}/ci-reports/
+          if-no-files-found: ignore
+      - name: Upload Zoya v15.0 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeuroPilot-Zoya-v15.0-APK
+          path: ${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
