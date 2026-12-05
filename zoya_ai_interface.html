@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ZOYA AI — Holographic Neural Workstation</title>
+<style>
+  :root {
+    --bg-deep: #02080d;
+    --bg-panel: rgba(5, 22, 32, 0.72);
+    --cyan-bright: #5ff5ff;
+    --cyan-mid: #16c7e5;
+    --cyan-dim: rgba(45, 220, 248, 0.22);
+    --border-glow: rgba(95, 245, 255, 0.28);
+    --text-main: #e6fbff;
+    --text-muted: #7eb8c7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 42%, #072836 0%, #02090f 68%, #010407 100%);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+
+  /* Grid backdrop */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(56, 228, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56, 228, 255, 0.045) 1px, transparent 1px);
+    background-size: 38px 38px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* STARTUP INTRO OVERLAY */
+  #introOverlay {
+    position: fixed; inset: 0;
+    z-index: 900;
+    background: radial-gradient(circle at center, #052634 0%, #01060a 85%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity 0.65s ease, visibility 0.65s ease;
+  }
+  #introOverlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+  .intro-stage {
+    position: relative;
+    width: min(92vw, 860px);
+    height: min(74vh, 540px);
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1px solid var(--border-glow);
+    box-shadow: 0 0 50px rgba(22, 199, 229, 0.25), inset 0 0 30px rgba(22, 199, 229, 0.12);
+    background: #020c12;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #introVideoBackdrop {
+    position: absolute; inset: -10%;
+    width: 120%; height: 120%;
+    object-fit: cover;
+    filter: blur(26px) brightness(0.42);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  #introVideoPlayer {
+    position: relative; z-index: 2;
+    width: 100%; height: 100%;
+    object-fit: contain;
+    display: none;
+  }
+  #introHoloFallback {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; gap: 14px;
+  }
+  #introHoloFallback img {
+    width: 210px; height: 270px; object-fit: contain;
+    mix-blend-mode: screen;
+    filter: drop-shadow(0 0 22px rgba(95, 245, 255, 0.55));
+    animation: floatY 3.5s ease-in-out infinite;
+  }
+  .intro-top-bar {
+    position: absolute; top: 14px; left: 16px; right: 16px; z-index: 5;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .intro-badge {
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(4, 24, 34, 0.8);
+    border: 1px solid var(--border-glow);
+    font-size: 12px; color: var(--cyan-bright); letter-spacing: 0.6px;
+  }
+  .intro-actions {
+    margin-top: 18px;
+    display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
+  }
+  .btn-cyber {
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--border-glow);
+    background: rgba(8, 36, 50, 0.82);
+    color: var(--text-main);
+    font-size: 13px; font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .btn-cyber:hover {
+    background: rgba(22, 199, 229, 0.25);
+    border-color: var(--cyan-bright);
+    box-shadow: 0 0 18px rgba(95, 245, 255, 0.35);
+    transform: translateY(-1px);
+  }
+  .btn-cyber.primary {
+    background: linear-gradient(135deg, rgba(22, 199, 229, 0.38), rgba(95, 245, 255, 0.2));
+    border-color: var(--cyan-bright);
+    color: #fff;
+  }
+
+  /* MAIN WORKSTATION GRID */
+  .app-shell {
+    position: relative; z-index: 1;
+    width: 100%; height: 100%;
+    display: grid;
+    grid-template-columns: 290px 1fr 330px;
+    grid-template-rows: 58px 1fr;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glow);
+    border-radius: 14px;
+    padding: 0 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    backdrop-filter: blur(12px);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; letter-spacing: 1.5px; font-size: 15px; color: var(--cyan-bright);
+  }
+  .pulse-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--cyan-bright);
+    box-shadow: 0 0 12px var(--cyan-bright);
+    animation: pulse 1.8s infinite;
+  }
+  .top-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill-btn {
+    padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--border-glow);
+    background: rgba(6, 28, 40, 0.85);
+    color: var(--text-main); font-size: 12px; cursor: pointer;
+    transition: 0.2s;
+  }
+  .pill-btn:hover, .pill-btn.active {
+    border-color: var(--cyan-bright);
+    background: rgba(22, 199, 229, 0.24);
+    color: #fff;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glow);
+    border-radius: 18px;
+    backdrop-filter: blur(14px);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* LEFT PANEL: 360 EARTH + MODULES */
+  .left-panel { padding: 14px; justify-content: space-between; gap: 10px; }
+  .earth-card {
+    position: relative;
+    border-radius: 14px;
+    border: 1px solid rgba(95, 245, 255, 0.2);
+    background: radial-gradient(circle at center, rgba(12, 54, 74, 0.55), rgba(2, 10, 16, 0.9));
+    padding: 10px;
+    text-align: center;
+  }
+  #earthCanvas {
+    width: 100%; height: 205px;
+    display: block; cursor: grab;
+  }
+  .telemetry {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: var(--text-muted); margin-top: 4px;
+  }
+  .module-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .mod-btn {
+    padding: 11px 10px;
+    border-radius: 11px;
+    border: 1px solid var(--border-glow);
+    background: linear-gradient(145deg, rgba(9, 36, 50, 0.85), rgba(4, 17, 25, 0.9));
+    color: var(--cyan-bright);
+    font-size: 12px; font-weight: 700; letter-spacing: 0.9px;
+    cursor: pointer; text-align: center;
+    transition: 0.2s;
+  }
+  .mod-btn:hover {
+    border-color: var(--cyan-bright);
+    box-shadow: 0 0 14px rgba(95, 245, 255, 0.25);
+    transform: translateY(-1px);
+  }
+
+  /* CENTER PANEL: ZOYA HOLOGRAM STAGE */
+  .center-panel {
+    align-items: center; justify-content: space-between;
+    padding: 14px 16px;
+  }
+  .mode-switch {
+    display: inline-flex; padding: 4px; border-radius: 999px;
+    border: 1px solid var(--border-glow);
+    background: rgba(3, 15, 22, 0.85);
+    gap: 4px; z-index: 4;
+  }
+  .mode-switch button {
+    padding: 5px 14px; border-radius: 999px; border: none;
+    background: transparent; color: var(--text-muted);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .mode-switch button.active {
+    background: rgba(95, 245, 255, 0.22);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(95, 245, 255, 0.25);
+  }
+
+  .holo-viewport {
+    position: relative;
+    width: 100%; flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .holo-ring {
+    position: absolute;
+    width: min(360px, 72%); aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    border: 1px solid rgba(95, 245, 255, 0.18);
+    box-shadow: 0 0 45px rgba(22, 199, 229, 0.16), inset 0 0 35px rgba(22, 199, 229, 0.14);
+    pointer-events: none;
+  }
+  .holo-ring.outer {
+    width: min(430px, 86%);
+    border-style: dashed;
+    border-color: rgba(95, 245, 255, 0.14);
+    animation: spinSlow 28s linear infinite;
+  }
+  #zoyaHoloCanvas {
+    position: relative; z-index: 2;
+    max-width: 100%; max-height: 100%;
+    cursor: pointer;
+  }
+
+  .status-pill {
+    z-index: 4;
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--border-glow);
+    background: rgba(4, 20, 30, 0.88);
+    display: flex; align-items: center; gap: 12px;
+    font-size: 13px; color: #eaffff;
+    box-shadow: 0 0 22px rgba(22, 199, 229, 0.22);
+  }
+  .eq-bars { display: inline-flex; gap: 3px; align-items: center; height: 14px; }
+  .eq-bars span {
+    width: 3px; height: 6px; border-radius: 2px;
+    background: var(--cyan-bright);
+    animation: eq 0.9s ease-in-out infinite;
+  }
+  .eq-bars span:nth-child(2) { animation-delay: 0.15s; height: 13px; }
+  .eq-bars span:nth-child(3) { animation-delay: 0.3s; height: 9px; }
+  .eq-bars span:nth-child(4) { animation-delay: 0.45s; height: 14px; }
+
+  .quick-bar {
+    z-index: 4;
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+    margin-top: 8px;
+  }
+
+  /* RIGHT PANEL: VOICE + VISUAL HUB + CHAT */
+  .right-panel { padding: 14px; gap: 10px; }
+  .hub-box {
+    border: 1px solid rgba(95, 245, 255, 0.22);
+    border-radius: 12px;
+    padding: 10px;
+    background: rgba(3, 16, 24, 0.85);
+  }
+  .hub-title { font-size: 12px; font-weight: 700; color: var(--cyan-bright); margin-bottom: 6px; }
+  .hub-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 11px; padding: 5px 9px; border-radius: 8px;
+    border: 1px solid rgba(95, 245, 255, 0.24);
+    background: rgba(10, 42, 58, 0.6);
+    color: var(--text-main); cursor: pointer;
+  }
+  .chip:hover { border-color: var(--cyan-bright); }
+
+  #visualCanvas {
+    width: 100%; height: 115px;
+    border-radius: 10px;
+    background: #020b11;
+    border: 1px solid rgba(95, 245, 255, 0.16);
+    margin-top: 8px;
+    display: block;
+  }
+
+  .chat-log {
+    flex: 1; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px;
+    padding-right: 4px;
+    font-size: 13px;
+  }
+  .msg {
+    padding: 9px 12px; border-radius: 12px; max-width: 88%; line-height: 1.45;
+  }
+  .msg.zoya {
+    align-self: flex-start;
+    background: rgba(14, 58, 78, 0.55);
+    border: 1px solid rgba(95, 245, 255, 0.28);
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: rgba(95, 245, 255, 0.16);
+    border: 1px solid rgba(95, 245, 255, 0.35);
+  }
+
+  .chat-input-row { display: flex; gap: 6px; }
+  .chat-input-row input {
+    flex: 1; padding: 9px 12px; border-radius: 10px;
+    border: 1px solid var(--border-glow);
+    background: rgba(2, 12, 18, 0.9);
+    color: #fff; font-size: 13px; outline: none;
+  }
+
+  /* VIDEO FOLDER MODAL */
+  #videoModal {
+    position: fixed; inset: 0; z-index: 950;
+    background: rgba(1, 6, 10, 0.82);
+    backdrop-filter: blur(10px);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  #videoModal.open { display: flex; }
+  .modal-card {
+    width: min(680px, 95vw);
+    max-height: 88vh; overflow-y: auto;
+    background: #041722;
+    border: 1px solid var(--cyan-bright);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 0 40px rgba(22, 199, 229, 0.3);
+  }
+  .slot-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 12px; margin-top: 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(95, 245, 255, 0.2);
+    background: rgba(6, 28, 40, 0.75);
+    font-size: 12px;
+  }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 1000;
+    padding: 9px 18px; border-radius: 999px;
+    background: rgba(5, 30, 44, 0.95);
+    border: 1px solid var(--cyan-bright);
+    color: #fff; font-size: 12px;
+    opacity: 0; pointer-events: none; transition: 0.25s;
+  }
+  #toast.show { opacity: 1; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+  @keyframes spinSlow { to { transform: rotate(360deg); } }
+  @keyframes floatY { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  @keyframes eq { 0%,100%{transform:scaleY(0.45)} 50%{transform:scaleY(1.25)} }
+
+  @media (max-width: 960px) {
+    body { overflow-y: auto; }
+    .app-shell {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto 460px auto;
+      height: auto;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- INTRO OVERLAY -->
+<div id="introOverlay">
+  <div class="intro-stage">
+    <div class="intro-top-bar">
+      <span class="intro-badge" id="introSlotBadge">INTRO SEQUENCE • ZOYA AI</span>
+      <div style="display:flex;gap:6px;">
+        <button class="pill-btn" onclick="playVideoSlot(0)">▶ Intro 1</button>
+        <button class="pill-btn" onclick="playVideoSlot(1)">▶ Intro 2</button>
+        <button class="pill-btn" onclick="openVideoModal()">📂 Folder (6)</button>
+      </div>
+    </div>
+    <video id="introVideoBackdrop" muted loop playsinline></video>
+    <video id="introVideoPlayer" playsinline></video>
+    <div id="introHoloFallback">
+      <img id="introFallbackImg" src="./zoya-hologram.png" alt="Zoya Hologram" />
+      <h2 style="color:var(--cyan-bright);letter-spacing:1.2px;">Hi! Main Zoya hoon ✨</h2>
+      <p style="color:var(--text-muted);font-size:13px;max-width:420px;">
+        Aapki Holographic AI Assistant taiyar hai. Intro video chalaein ya seedha Zoya Workstation mein enter karein.
+      </p>
+    </div>
+  </div>
+  <div class="intro-actions">
+    <button class="btn-cyber primary" onclick="greetAndEnter('Hi Zoya!')">👋 Hi Zoya!</button>
+    <button class="btn-cyber" onclick="greetAndEnter('Hello, Start System')">✨ Hello, Start System</button>
+    <button class="btn-cyber" onclick="openVideoModal()">📁 Load Intro / Extra Folder</button>
+  </div>
+</div>
+
+<!-- MAIN WORKSTATION -->
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand"><span class="pulse-dot"></span> ZOYA AI • HOLOGRAPHIC INTERFACE</div>
+    <div class="top-controls">
+      <label class="pill-btn" style="cursor:pointer;">
+        🖼 Swap Portrait Image
+        <input type="file" id="portraitUpload" accept="image/*" hidden />
+      </label>
+      <button class="pill-btn" onclick="openVideoModal()">📂 Video Folder (6)</button>
+      <button class="pill-btn" onclick="showIntro()">🎬 Replay Intro</button>
+    </div>
+  </header>
+
+  <!-- LEFT: 360 SATELLITE EARTH -->
+  <aside class="panel left-panel">
+    <div class="earth-card">
+      <div style="font-size:11px;color:var(--cyan-bright);font-weight:700;letter-spacing:1px;">360° SATELLITE ORBITAL VIEW</div>
+      <canvas id="earthCanvas" width="260" height="205"></canvas>
+      <div class="telemetry">
+        <span>ORBIT: LEO-360°</span>
+        <span id="earthDeg">LON: 077°E</span>
+        <span>SYNC: ACTIVE</span>
+      </div>
+    </div>
+
+    <div class="module-grid">
+      <button class="mod-btn" onclick="setEmotion('Calm', 'Memory bank synced.')">MEMORY</button>
+      <button class="mod-btn" onclick="setEmotion('Think', 'Neural skills active.')">SKILLS</button>
+      <button class="mod-btn" onclick="setEmotion('Sweet', 'Zoya hologram profile active.')">CHARACTER</button>
+      <button class="mod-btn" onclick="openVideoModal()">SETTING</button>
+    </div>
+
+    <div class="hub-box" style="font-size:11px;color:var(--text-muted);line-height:1.45;">
+      <strong style="color:var(--cyan-bright);">Dynamic Hair Motion:</strong> Active<br/>
+      Duplicate Video Filter: Auto-Enabled
+    </div>
+  </aside>
+
+  <!-- CENTER: FINALIZED SIDE-PROFILE HOLOGRAM PORTRAIT -->
+  <main class="panel center-panel">
+    <div class="mode-switch">
+      <button id="btnModeNew" class="active" onclick="setVisualMode('new')">• new</button>
+      <button id="btnModeClassic" onclick="setVisualMode('classic')">• classic</button>
+    </div>
+
+    <div class="holo-viewport" id="holoStage">
+      <div class="holo-ring outer"></div>
+      <div class="holo-ring"></div>
+      <canvas id="zoyaHoloCanvas" width="420" height="520"></canvas>
+    </div>
+
+    <div class="status-pill">
+      <span>🎙</span>
+      <div class="eq-bars"><span></span><span></span><span></span><span></span></div>
+      <span id="statusLabel">Zoya is listening...</span>
+    </div>
+
+    <div class="quick-bar">
+      <button class="pill-btn" onclick="setEmotion('Sweet', 'Ji boliye, main sun rahi hoon!')">Sweet</button>
+      <button class="pill-btn" onclick="setEmotion('Speak', 'Main aapke sawaal ka jawaab de rahi hoon.')">Speak</button>
+      <button class="pill-btn" onclick="setEmotion('Blush', 'Aap bhi na... thank you!')">Shy</button>
+      <button class="pill-btn" onclick="playVideoSlot(2)">▶ V3</button>
+      <button class="pill-btn" onclick="playVideoSlot(3)">▶ V4</button>
+      <button class="pill-btn" onclick="playVideoSlot(4)">▶ V5</button>
+      <button class="pill-btn" onclick="playVideoSlot(5)">▶ V6</button>
+    </div>
+  </main>
+
+  <!-- RIGHT: VISUAL HUB & VOICE ASSISTANT -->
+  <aside class="panel right-panel">
+    <div class="hub-box">
+      <div class="hub-title">🔷 Visual Hub • Gesture & Blueprints</div>
+      <div class="hub-chips">
+        <button class="chip" onclick="drawBlueprint('starship')">SpaceX Starship</button>
+        <button class="chip" onclick="drawBlueprint('blackhole')">Black Hole</button>
+        <button class="chip" onclick="drawBlueprint('dna')">Neural Helix</button>
+      </div>
+      <canvas id="visualCanvas" width="290" height="115"></canvas>
+    </div>
+
+    <div class="chat-log" id="chatLog">
+      <div class="msg zoya">Namaste! Main Zoya hoon. Aap mujhse baat kar sakte hain ya upar se videos aur hologram image customize kar sakte hain.</div>
+    </div>
+
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" placeholder="Zoya se kuch poochhein..." onkeydown="if(event.key==='Enter')sendMessage()" />
+      <button class="pill-btn active" onclick="sendMessage()">Send</button>
+    </div>
+  </aside>
+</div>
+
+<!-- 6-SLOT VIDEO FOLDER MANAGER MODAL -->
+<div id="videoModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="color:var(--cyan-bright);">📂 Video Folder Manager (2 Intro + 4 Extra)</h3>
+      <button class="pill-btn" onclick="closeVideoModal()">✕ Close</button>
+    </div>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
+      Duplicate videos apne-aap detect aur remove ho jaati hain. Video ke aspect ratio aur mood ke hisaab se Zoya ka hair animation auto-sync hota hai.
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <label class="btn-cyber primary" style="cursor:pointer;">
+        📂 Load Entire Video Folder (6)
+        <input type="file" id="folderAllInput" webkitdirectory directory multiple accept="video/*" hidden />
+      </label>
+      <label class="btn-cyber" style="cursor:pointer;">
+        📁 Upload Extra Folder (V3–V6)
+        <input type="file" id="folderExtraInput" multiple accept="video/*" hidden />
+      </label>
+      <button class="btn-cyber" onclick="removeDuplicateVideos()">🧹 Remove Duplicates</button>
+    </div>
+    <div id="slotList"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // Toast helper
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+
+  // Fallback SVG portrait if local PNG isn't placed beside HTML
+  const FALLBACK_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 520">
+      <defs>
+        <radialGradient id="g1" cx="55%" cy="42%" r="55%">
+          <stop offset="0%" stop-color="#d8ffff" stop-opacity="0.95"/>
+          <stop offset="45%" stop-color="#3ce8ff" stop-opacity="0.55"/>
+          <stop offset="100%" stop-color="#021824" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <circle cx="220" cy="220" r="190" fill="url(#g1)"/>
+      <g filter="url(#glow)" fill="none" stroke="#8ff8ff" stroke-linecap="round">
+        <path d="M235 110 C285 115, 305 165, 295 205 C292 225, 306 232, 302 244 C295 252, 286 254, 284 268 C278 292, 245 296, 222 285" stroke-width="5"/>
+        <path d="M235 110 C165 108, 115 162, 72 225 C115 215, 148 202, 175 182" stroke-width="6"/>
+        <path d="M210 124 C145 145, 92 212, 48 278 C98 265, 140 245, 174 218" stroke-width="5"/>
+        <path d="M195 152 C135 190, 95 268, 65 340 C112 318, 152 288, 180 250" stroke-width="4.5"/>
+        <path d="M110 390 C165 345, 265 345, 325 395 C270 435, 165 435, 110 390 Z" stroke-width="5"/>
+      </g>
+    </svg>
+  `);
+
+  // Hologram Portrait Canvas with Dynamic Mesh Hair Wave
+  const holoCanvas = document.getElementById("zoyaHoloCanvas");
+  const hCtx = holoCanvas.getContext("2d");
+  const zoyaImg = new Image();
+  let imgReady = false;
+  let hairSpeed = 0.036;
+  let hairAmp = 7.5;
+  let visualMode = "new";
+  let pointerX = 0, pointerY = 0;
+
+  zoyaImg.onload = () => { imgReady = true; };
+  zoyaImg.onerror = () => {
+    if (zoyaImg.src !== FALLBACK_SVG) {
+      zoyaImg.src = FALLBACK_SVG;
+      document.getElementById("introFallbackImg").src = FALLBACK_SVG;
+    }
+  };
+  zoyaImg.src = "./zoya-hologram.png";
+
+  document.getElementById("portraitUpload").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    zoyaImg.src = url;
+    document.getElementById("introFallbackImg").src = url;
+    showToast("Zoya hologram image updated!");
+  });
+
+  const holoStage = document.getElementById("holoStage");
+  holoStage.addEventListener("pointermove", (e) => {
+    const r = holoStage.getBoundingClientRect();
+    pointerX = ((e.clientX - r.left) / r.width - 0.5) * 14;
+    pointerY = ((e.clientY - r.top) / r.height - 0.5) * 10;
+  });
+  holoStage.addEventListener("pointerleave", () => { pointerX = 0; pointerY = 0; });
+
+  function setVisualMode(m) {
+    visualMode = m;
+    document.getElementById("btnModeNew").classList.toggle("active", m === "new");
+    document.getElementById("btnModeClassic").classList.toggle("active", m === "classic");
+  }
+
+  let wavePhase = 0;
+  const particles = Array.from({ length: 28 }, () => ({
+    x: Math.random() * 420,
+    y: Math.random() * 520,
+    r: 0.8 + Math.random() * 1.8,
+    vx: -0.25 - Math.random() * 0.45,
+    vy: -0.15 - Math.random() * 0.35,
+    a: 0.25 + Math.random() * 0.65
+  }));
+
+  function renderHolo() {
+    wavePhase += hairSpeed;
+    const w = holoCanvas.width, h = holoCanvas.height;
+    hCtx.clearRect(0, 0, w, h);
+
+    // Soft ambient cyan aura
+    const grad = hCtx.createRadialGradient(w * 0.54, h * 0.44, 15, w * 0.5, h * 0.48, 210);
+    grad.addColorStop(0, visualMode === "new" ? "rgba(110, 248, 255, 0.28)" : "rgba(40, 195, 235, 0.22)");
+    grad.addColorStop(1, "rgba(2, 12, 18, 0)");
+    hCtx.fillStyle = grad;
+    hCtx.fillRect(0, 0, w, h);
+
+    if (imgReady) {
+      const scale = Math.min((w * 0.86) / zoyaImg.width, (h * 0.9) / zoyaImg.height);
+      const dw = zoyaImg.width * scale;
+      const dh = zoyaImg.height * scale;
+      const dx = (w - dw) / 2 + pointerX;
+      const dy = (h - dh) / 2 + Math.sin(wavePhase * 0.6) * 4 + pointerY;
+
+      hCtx.save();
+      hCtx.globalCompositeOperation = "screen";
+      hCtx.filter = visualMode === "new" ? "brightness(1.08) contrast(1.06)" : "hue-rotate(-14deg) brightness(1.02)";
+
+      // Vertical mesh slice wave: stronger on left hair region, gentle on right face profile
+      const slices = 44;
+      const sw = zoyaImg.width / slices;
+      const dSliceW = dw / slices;
+      for (let i = 0; i < slices; i++) {
+        const normX = i / slices; // 0 = flowing hair tips (left), 1 = face profile (right)
+        const hairWeight = Math.pow(1 - normX, 1.45);
+        const offsetY = Math.sin(wavePhase + normX * 4.5) * hairAmp * hairWeight;
+        const offsetX = Math.cos(wavePhase * 0.85 + normX * 3.2) * (hairAmp * 0.45) * hairWeight;
+
+        hCtx.drawImage(
+          zoyaImg,
+          i * sw, 0, sw + 0.5, zoyaImg.height,
+          dx + i * dSliceW + offsetX, dy + offsetY, dSliceW + 0.6, dh
+        );
+      }
+      hCtx.restore();
+    }
+
+    // Floating stardust particles
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 20) p.x = w - 30;
+      if (p.y < 20) p.y = h - 30;
+      hCtx.beginPath();
+      hCtx.fillStyle = `rgba(145, 250, 255, ${p.a * (0.65 + 0.35 * Math.sin(wavePhase + p.x))})`;
+      hCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      hCtx.fill();
+    }
+
+    requestAnimationFrame(renderHolo);
+  }
+  renderHolo();
+
+  // 360-DEGREE SATELLITE EARTH GLOBE
+  const eCanvas = document.getElementById("earthCanvas");
+  const eCtx = eCanvas.getContext("2d");
+  let earthAngle = 0;
+  let draggingEarth = false, lastEX = 0;
+
+  eCanvas.addEventListener("pointerdown", (e) => { draggingEarth = true; lastEX = e.clientX; });
+  window.addEventListener("pointerup", () => { draggingEarth = false; });
+  window.addEventListener("pointermove", (e) => {
+    if (!draggingEarth) return;
+    earthAngle += (e.clientX - lastEX) * 0.012;
+    lastEX = e.clientX;
+  });
+
+  function renderEarth() {
+    if (!draggingEarth) earthAngle += 0.008;
+    const w = eCanvas.width, h = eCanvas.height;
+    const cx = w / 2, cy = h / 2, R = 74;
+    eCtx.clearRect(0, 0, w, h);
+
+    // Outer atmosphere
+    const atm = eCtx.createRadialGradient(cx, cy, R * 0.82, cx, cy, R * 1.28);
+    atm.addColorStop(0, "rgba(56, 232, 255, 0.25)");
+    atm.addColorStop(1, "rgba(2, 12, 18, 0)");
+    eCtx.fillStyle = atm;
+    eCtx.beginPath(); eCtx.arc(cx, cy, R * 1.28, 0, Math.PI * 2); eCtx.fill();
+
+    // Globe sphere
+    eCtx.save();
+    eCtx.beginPath(); eCtx.arc(cx, cy, R, 0, Math.PI * 2); eCtx.clip();
+    eCtx.fillStyle = "#042233";
+    eCtx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+    // Rotating longitude lines & procedural continent arcs
+    eCtx.strokeStyle = "rgba(95, 245, 255, 0.28)";
+    eCtx.lineWidth = 1;
+    for (let i = 0; i < 12; i++) {
+      const a = earthAngle + (i * Math.PI) / 6;
+      const rx = Math.cos(a) * R;
+      eCtx.beginPath();
+      eCtx.ellipse(cx, cy, Math.abs(rx), R, 0, 0, Math.PI * 2);
+      eCtx.stroke();
+    }
+    for (let lat = -45; lat <= 45; lat += 30) {
+      const rad = (lat * Math.PI) / 180;
+      const y = cy + Math.sin(rad) * R;
+      const rw = Math.cos(rad) * R;
+      eCtx.beginPath();
+      eCtx.ellipse(cx, y, rw, rw * 0.22, 0, 0, Math.PI * 2);
+      eCtx.stroke();
+    }
+
+    // Glowing land clusters
+    const nodes = [
+      { lon: 0.4, lat: 0.25, s: 18 }, { lon: 1.5, lat: -0.2, s: 22 },
+      { lon: 2.7, lat: 0.35, s: 16 }, { lon: 4.1, lat: -0.1, s: 24 },
+      { lon: 5.3, lat: 0.2, s: 19 }
+    ];
+    for (const n of nodes) {
+      const a = n.lon + earthAngle;
+      if (Math.cos(a) > -0.15) {
+        const nx = cx + Math.sin(a) * R * 0.85;
+        const ny = cy + n.lat * R;
+        eCtx.fillStyle = "rgba(95, 245, 255, 0.26)";
+        eCtx.beginPath(); eCtx.arc(nx, ny, n.s, 0, Math.PI * 2); eCtx.fill();
+        eCtx.fillStyle = "#aefcff";
+        eCtx.beginPath(); eCtx.arc(nx, ny, 2.3, 0, Math.PI * 2); eCtx.fill();
+      }
+    }
+    eCtx.restore();
+
+    // Satellite orbital ring + moving satellite
+    eCtx.save();
+    eCtx.translate(cx, cy);
+    eCtx.rotate(-0.34);
+    eCtx.strokeStyle = "rgba(95, 245, 255, 0.42)";
+    eCtx.beginPath();
+    eCtx.ellipse(0, 0, R * 1.38, R * 0.42, 0, 0, Math.PI * 2);
+    eCtx.stroke();
+
+    const satX = Math.cos(earthAngle * 2.2) * R * 1.38;
+    const satY = Math.sin(earthAngle * 2.2) * R * 0.42;
+    eCtx.fillStyle = "#ffffff";
+    eCtx.beginPath(); eCtx.arc(satX, satY, 3.2, 0, Math.PI * 2); eCtx.fill();
+    eCtx.restore();
+
+    const deg = Math.round(((earthAngle * 180) / Math.PI) % 360 + 360) % 360;
+    document.getElementById("earthDeg").textContent = `LON: ${String(deg).padStart(3, "0")}°`;
+    requestAnimationFrame(renderEarth);
+  }
+  renderEarth();
+
+  // 6-SLOT VIDEO FOLDER MANAGER + AUTOMATIC DUPLICATE REMOVAL + ADAPTIVE SYNC
+  const videoSlots = [
+    { label: "Intro 1", path: "./intro_videos/intro_1.mp4", url: "./intro_videos/intro_1.mp4", hash: null, name: "intro_1.mp4", custom: false },
+    { label: "Intro 2", path: "./intro_videos/intro_2.mp4", url: "./intro_videos/intro_2.mp4", hash: null, name: "intro_2.mp4", custom: false },
+    { label: "Folder V3", path: "./extra_videos/video_3.mp4", url: "./extra_videos/video_3.mp4", hash: null, name: "video_3.mp4", custom: false },
+    { label: "Folder V4", path: "./extra_videos/video_4.mp4", url: "./extra_videos/video_4.mp4", hash: null, name: "video_4.mp4", custom: false },
+    { label: "Folder V5", path: "./extra_videos/video_5.mp4", url: "./extra_videos/video_5.mp4", hash: null, name: "video_5.mp4", custom: false },
+    { label: "Folder V6", path: "./extra_videos/video_6.mp4", url: "./extra_videos/video_6.mp4", hash: null, name: "video_6.mp4", custom: false }
+  ];
+
+  async function computeVideoFingerprint(file) {
+    const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+    const tail = new Uint8Array(await file.slice(Math.max(0, file.size - 4096), file.size).arrayBuffer());
+    let h = 2166136261;
+    for (let i = 0; i < head.length; i += 4) h = Math.imul(h ^ head[i], 16777619);
+    for (let i = 0; i < tail.length; i += 4) h = Math.imul(h ^ tail[i], 16777619);
+    return `${file.size}_${h >>> 0}`;
+  }
+
+  function renderSlotList() {
+    const list = document.getElementById("slotList");
+    list.innerHTML = videoSlots.map((s, idx) => `
+      <div class="slot-row">
+        <div>
+          <strong style="color:var(--cyan-bright);">${s.label}</strong>
+          <div style="color:var(--text-muted);font-size:11px;">${s.name || "Empty Slot"}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="pill-btn" onclick="playVideoSlot(${idx});closeVideoModal();">▶ Play</button>
+          <label class="pill-btn" style="cursor:pointer;">
+            📁 Pick
+            <input type="file" accept="video/*" hidden onchange="assignSingleVideo(${idx}, this.files[0])" />
+          </label>
+          <button class="pill-btn" onclick="clearVideoSlot(${idx})">✕</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  async function assignSingleVideo(idx, file) {
+    if (!file) return;
+    const fp = await computeVideoFingerprint(file);
+    const dupIdx = videoSlots.findIndex((s, i) => i !== idx && s.hash === fp);
+    if (dupIdx !== -1) {
+      showToast(`Duplicate video skipped (already in ${videoSlots[dupIdx].label})`);
+      return;
+    }
+    videoSlots[idx].url = URL.createObjectURL(file);
+    videoSlots[idx].hash = fp;
+    videoSlots[idx].name = file.name;
+    videoSlots[idx].custom = true;
+    renderSlotList();
+    showToast(`${videoSlots[idx].label} loaded: ${file.name}`);
+  }
+
+  async function batchLoadVideos(fileList, startIndex, maxCount) {
+    const files = Array.from(fileList).filter(f => f.type.startsWith("video/") || /\.(mp4|webm|mov|mkv)$/i.test(f.name));
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+    let added = 0, duplicates = 0;
+    const seenHashes = new Set(videoSlots.map(s => s.hash).filter(Boolean));
+    let target = startIndex;
+
+    for (const file of files) {
+      if (target >= startIndex + maxCount || target >= videoSlots.length) break;
+      const fp = await computeVideoFingerprint(file);
+      if (seenHashes.has(fp)) {
+        duplicates++;
+        continue;
+      }
+      seenHashes.add(fp);
+      videoSlots[target].url = URL.createObjectURL(file);
+      videoSlots[target].hash = fp;
+      videoSlots[target].name = file.name;
+      videoSlots[target].custom = true;
+      target++;
+      added++;
+    }
+    renderSlotList();
+    showToast(`Loaded ${added} video(s)${duplicates ? ` • Removed ${duplicates} duplicate copy` : ""}`);
+  }
+
+  function removeDuplicateVideos() {
+    const seen = new Set();
+    let removed = 0;
+    videoSlots.forEach((s) => {
+      const key = s.hash || s.name;
+      if (!key) return;
+      if (seen.has(key)) {
+        s.url = ""; s.hash = null; s.name = ""; s.custom = false;
+        removed++;
+      } else {
+        seen.add(key);
+      }
+    });
+    renderSlotList();
+    showToast(removed ? `Removed ${removed} duplicate video(s)!` : "No duplicate videos found.");
+  }
+
+  function clearVideoSlot(idx) {
+    videoSlots[idx].url = "";
+    videoSlots[idx].hash = null;
+    videoSlots[idx].name = "";
+    videoSlots[idx].custom = false;
+    renderSlotList();
+    showToast(`${videoSlots[idx].label} cleared.`);
+  }
+
+  document.getElementById("folderAllInput").addEventListener("change", (e) => batchLoadVideos(e.target.files, 0, 6));
+  document.getElementById("folderExtraInput").addEventListener("change", (e) => batchLoadVideos(e.target.files, 2, 4));
+
+  function openVideoModal() { renderSlotList(); document.getElementById("videoModal").classList.add("open"); }
+  function closeVideoModal() { document.getElementById("videoModal").classList.remove("open"); }
+
+  // Adaptive video playback + hologram animation sync
+  const introOverlay = document.getElementById("introOverlay");
+  const player = document.getElementById("introVideoPlayer");
+  const backdrop = document.getElementById("introVideoBackdrop");
+  const fallback = document.getElementById("introHoloFallback");
+
+  function playVideoSlot(idx) {
+    const slot = videoSlots[idx];
+    if (!slot || !slot.url) {
+      showToast(`${slot ? slot.label : "Slot"} empty — please pick a video.`);
+      return;
+    }
+    introOverlay.classList.remove("hidden");
+    document.getElementById("introSlotBadge").textContent = `PLAYING: ${slot.label.toUpperCase()} (${slot.name})`;
+
+    player.src = slot.url;
+    backdrop.src = slot.url;
+
+    player.onloadedmetadata = () => {
+      const isPortrait = player.videoHeight > player.videoWidth;
+      backdrop.style.opacity = isPortrait ? "1" : "0";
+      // Sync Zoya hair animation speed with video duration
+      hairSpeed = player.duration < 10 ? 0.055 : 0.04;
+      hairAmp = 10.5;
+    };
+
+    player.oncanplay = () => {
+      fallback.style.display = "none";
+      player.style.display = "block";
+      player.play().catch(() => {});
+      backdrop.play().catch(() => {});
+    };
+
+    player.onerror = () => {
+      player.style.display = "none";
+      backdrop.style.opacity = "0";
+      fallback.style.display = "flex";
+    };
+
+    player.onended = () => {
+      hairSpeed = 0.036;
+      hairAmp = 7.5;
+      if (idx === 0 && videoSlots[1].url) {
+        playVideoSlot(1);
+      } else {
+        greetAndEnter("Video complete — Zoya synced.");
+      }
+    };
+  }
+
+  function showIntro() {
+    introOverlay.classList.remove("hidden");
+    playVideoSlot(0);
+  }
+
+  function greetAndEnter(greeting) {
+    player.pause();
+    backdrop.pause();
+    introOverlay.classList.add("hidden");
+    setEmotion("Sweet", `${greeting} Main Zoya hoon, bataiye kaise madad karoon?`);
+  }
+
+  // Try Intro 1 on boot (falls back gracefully to hologram greeting if local MP4 not yet placed)
+  window.addEventListener("DOMContentLoaded", () => {
+    playVideoSlot(0);
+  });
+
+  // Visual Hub Blueprint Canvas
+  const vCanvas = document.getElementById("visualCanvas");
+  const vCtx = vCanvas.getContext("2d");
+  let activeBlueprint = "starship";
+  let bpTick = 0;
+
+  function drawBlueprint(type) {
+    activeBlueprint = type;
+    const labels = {
+      starship: "SpaceX Starship orbital stages render ho rahe hain.",
+      blackhole: "Event horizon aur accretion disk simulation active hai.",
+      dna: "Neural bio-sequence helix scan ho raha hai."
+    };
+    setEmotion("Think", labels[type]);
+  }
+
+  function animateBlueprint() {
+    bpTick += 0.04;
+    const w = vCanvas.width, h = vCanvas.height;
+    vCtx.clearRect(0, 0, w, h);
+    vCtx.strokeStyle = "#5ff5ff";
+    vCtx.lineWidth = 1.4;
+
+    if (activeBlueprint === "starship") {
+      const yOff = Math.sin(bpTick) * 4;
+      vCtx.strokeRect(128, 22 + yOff, 34, 68);
+      vCtx.beginPath();
+      vCtx.moveTo(128, 22 + yOff); vCtx.lineTo(145, 6 + yOff); vCtx.lineTo(162, 22 + yOff);
+      vCtx.moveTo(128, 78 + yOff); vCtx.lineTo(116, 92 + yOff); vCtx.lineTo(128, 90 + yOff);
+      vCtx.moveTo(162, 78 + yOff); vCtx.lineTo(174, 92 + yOff); vCtx.lineTo(162, 90 + yOff);
+      vCtx.stroke();
+    } else if (activeBlueprint === "blackhole") {
+      vCtx.beginPath();
+      vCtx.ellipse(w / 2, h / 2, 75, 18, Math.sin(bpTick * 0.4) * 0.15, 0, Math.PI * 2);
+      vCtx.stroke();
+      vCtx.fillStyle = "#000";
+      vCtx.beginPath(); vCtx.arc(w / 2, h / 2, 20, 0, Math.PI * 2); vCtx.fill(); vCtx.stroke();
+    } else {
+      for (let x = 35; x < w - 35; x += 14) {
+        const y1 = h / 2 + Math.sin(bpTick + x * 0.05) * 28;
+        const y2 = h / 2 - Math.sin(bpTick + x * 0.05) * 28;
+        vCtx.beginPath(); vCtx.moveTo(x, y1); vCtx.lineTo(x, y2); vCtx.stroke();
+      }
+    }
+    requestAnimationFrame(animateBlueprint);
+  }
+  animateBlueprint();
+
+  // Voice + Chat Interaction
+  function setEmotion(mood, replyText) {
+    document.getElementById("statusLabel").textContent = `Zoya (${mood}) • speaking`;
+    hairSpeed = mood === "Speak" || mood === "Think" ? 0.052 : 0.036;
+    hairAmp = mood === "Speak" ? 10 : 7.5;
+    if (replyText) addChatMsg("zoya", replyText);
+    if ("speechSynthesis" in window && replyText) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(replyText);
+      u.lang = "hi-IN";
+      u.pitch = 1.15;
+      u.rate = 1.02;
+      u.onend = () => {
+        document.getElementById("statusLabel").textContent = "Zoya is listening...";
+        hairSpeed = 0.036;
+        hairAmp = 7.5;
+      };
+      window.speechSynthesis.speak(u);
+    }
+  }
+
+  function addChatMsg(sender, text) {
+    const log = document.getElementById("chatLog");
+    const div = document.createElement("div");
+    div.className = `msg ${sender}`;
+    div.textContent = text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function sendMessage() {
+    const input = document.getElementById("chatInput");
+    const val = input.value.trim();
+    if (!val) return;
+    addChatMsg("user", val);
+    input.value = "";
+    setTimeout(() => {
+      setEmotion("Speak", `Ji! "${val}" par kaam shuru kar diya gaya hai.`);
+    }, 300);
+  }
+</script>
+</body>
+</html>
