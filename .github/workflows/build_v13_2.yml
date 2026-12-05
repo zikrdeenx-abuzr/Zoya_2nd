@@ -1,54 +1,62 @@
-name: NeuroPilot Zoya v14.9 Android Build
-on: [push, pull_request, workflow_dispatch]
+name: Deploy Zoya AI Holographic Interface
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
-  build:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Auto-unzip uploaded ZIP parts if present
-        shell: bash
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Zoya AI Web Bundle
         run: |
-          shopt -s nullglob
-          zips=(*.zip)
-          if [ ${#zips[@]} -gt 0 ]; then
-            for f in "${zips[@]}"; do
-              echo "Extracting $f ..."
-              unzip -oq "$f" -x ".github/*" -d .
-            done
-            chmod +x scripts/*.sh || true
+          mkdir -p _site/intro_videos _site/extra_videos _site/assets
+          if [ -f "zoya_ai_interface.html" ]; then
+            cp zoya_ai_interface.html _site/index.html
+            cp zoya_ai_interface.html _site/zoya_ai_interface.html
           fi
-      - uses: actions/setup-java@v4
+          if [ -f "zoya-hologram.png" ]; then
+            cp zoya-hologram.png _site/zoya-hologram.png
+          fi
+          if [ -d "intro_videos" ]; then
+            cp -r intro_videos/* _site/intro_videos/ 2>/dev/null || true
+          fi
+          if [ -d "extra_videos" ]; then
+            cp -r extra_videos/* _site/extra_videos/ 2>/dev/null || true
+          fi
+          if [ -d "assets" ]; then
+            cp -r assets/* _site/assets/ 2>/dev/null || true
+          fi
+          touch _site/.nojekyll
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
         with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v3
+          enablement: true
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          packages: ''
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Build, lint and verify APK
-        run: bash scripts/build-android.sh
-      - name: Preserve build diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Android-build-diagnostics
-          path: |
-            ci-reports/
-            app/build/reports/lint-results-debug.*
-          if-no-files-found: ignore
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NeuroPilot-Zoya-v14.9-APK
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 7
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
