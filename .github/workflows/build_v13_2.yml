@@ -1,78 +1,71 @@
-name: Build Zoya v15.0 APK
-on: [push, workflow_dispatch]
-permissions:
-  contents: read
+name: NeuroPilot Zoya APK Build v2.4
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Prepare source directory (auto-unzip if ZIP uploaded)
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Android project (Unzip v2.4 if archive present)
         run: |
-          set -euo pipefail
-          if [ -f app/build.gradle ]; then
-            BUILD_DIR="."
+          ZIP_FILE=""
+          if [ -f "NeuroPilot-Zoya-Complete-Setup-v2.4.zip" ]; then
+            ZIP_FILE="NeuroPilot-Zoya-Complete-Setup-v2.4.zip"
           else
-            mkdir -p build_src
-            ZIP_FILE="$(ls -1 Zoya_v15*.zip 2>/dev/null | head -n 1 || true)"
+            ZIP_FILE=$(find . -maxdepth 2 -name "*v2.4*.zip" | sort -V | tail -n 1)
             if [ -z "$ZIP_FILE" ]; then
-              ZIP_FILE="$(ls -1 *.zip 2>/dev/null | head -n 1 || true)"
+              ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | sort -V | tail -n 1)
             fi
-            if [ -z "$ZIP_FILE" ]; then
-              echo "ERROR: Neither app/build.gradle nor a Zoya v15 ZIP file found in repo root."
-              exit 1
-            fi
-            echo "Extracting $ZIP_FILE into build_src..."
-            unzip -tq "$ZIP_FILE"
-            unzip -q "$ZIP_FILE" -d build_src
-            if [ -f build_src/app/build.gradle ]; then
-              BUILD_DIR="build_src"
+          fi
+
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Found archive: $ZIP_FILE"
+            rm -rf extracted_project android
+            unzip -q -o "$ZIP_FILE" -d extracted_project
+            if [ -d "extracted_project/android" ]; then
+              cp -rf extracted_project/android ./android
             else
-              APP_GRADLE="$(find build_src -maxdepth 3 -path '*/app/build.gradle' | head -n 1 || true)"
-              if [ -z "$APP_GRADLE" ]; then
-                echo "ERROR: app/build.gradle not found inside $ZIP_FILE"
-                exit 1
+              ANDROID_DIR=$(find extracted_project -maxdepth 3 -type d -name "android" | head -n 1)
+              if [ -n "$ANDROID_DIR" ]; then
+                cp -rf "$ANDROID_DIR" ./android
               fi
-              BUILD_DIR="$(dirname "$(dirname "$APP_GRADLE")")"
             fi
           fi
-          if [ -d custom_intro_videos ] && [ "$BUILD_DIR" != "." ]; then
-            mkdir -p "$BUILD_DIR/app/src/main/assets/custom_intro_videos"
-            cp -f custom_intro_videos/*.mp4 "$BUILD_DIR/app/src/main/assets/custom_intro_videos/" 2>/dev/null || true
-            cp -f custom_intro_videos/*.webm "$BUILD_DIR/app/src/main/assets/custom_intro_videos/" 2>/dev/null || true
+
+          if [ ! -d "android" ]; then
+            echo "ERROR: android directory not found!"
+            exit 1
           fi
-          echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
-          echo "Using BUILD_DIR=$BUILD_DIR"
-      - uses: actions/setup-java@v4
+          ls -la android
+          ls -la android/app/src/main/assets
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v3
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          packages: ''
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Build and verify APK
-        run: |
-          cd "$BUILD_DIR"
-          bash scripts/build-android.sh
-      - name: Upload Build Diagnostics
-        if: always()
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Zoya-v15-build-diagnostics
-          path: ${{ env.BUILD_DIR }}/ci-reports/
-          if-no-files-found: ignore
-      - name: Upload Zoya v15.0 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: NeuroPilot-Zoya-v15.0-APK
-          path: ${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+          name: NeuroPilot-Zoya-Debug-APK-v2.4
+          path: android/app/build/outputs/apk/debug/*.apk
