@@ -1,4 +1,4 @@
-name: Build NeuroPilot Zoya v15.5 Super-Boom APK (Fixed)
+name: Build NeuroPilot Zoya v15.5 Super-Boom APK
 
 on:
   push:
